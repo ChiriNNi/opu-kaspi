@@ -11,9 +11,9 @@ import './PstReports.css'
 import './PstReview.css'
 
 const REVIEW_PERIODS = [
-  { key: 'november-2026', label: 'Ноябрь 2026', file: '/pst-review-list-november.json', dateFrom: '2026-11-01', dateTo: '2026-11-30', rowsSource: 'plan', dynamicIncidents: true },
-  { key: 'october-2026', label: 'Октябрь 2026', file: '/pst-review-list-october.json', dateFrom: '2026-10-01', dateTo: '2026-10-31', rowsSource: 'plan', dynamicIncidents: true },
-  { key: 'september-2026', label: 'Сентябрь 2026', file: '/pst-review-list-september.json', dateFrom: '2026-09-01', dateTo: '2026-09-30', rowsSource: 'plan', dynamicIncidents: true },
+  { key: 'november-2026', label: 'Ноябрь 2026', file: '/pst-review-list-november.json', dateFrom: '2026-11-01', dateTo: '2026-11-30', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'exterior' },
+  { key: 'october-2026', label: 'Октябрь 2026', file: '/pst-review-list-october.json', dateFrom: '2026-10-01', dateTo: '2026-10-31', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'exterior' },
+  { key: 'september-2026', label: 'Сентябрь 2026', file: '/pst-review-list-september.json', dateFrom: '2026-09-01', dateTo: '2026-09-30', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'full' },
   { key: 'august-2026', label: 'Август 2026', file: '/pst-review-list.json', dateFrom: '2026-08-01', dateTo: '2026-08-31', rowsSource: 'excel', dynamicIncidents: true },
   { key: 'july-2026', label: 'Июль 2026', file: '/pst-review-list-july.json', dateFrom: '2026-07-01', dateTo: '2026-07-31', rowsSource: 'excel' },
 ]
@@ -335,14 +335,37 @@ export default function PstReview() {
     [sheet]
   )
 
+  // Помытые вне плана месяца: отчёт есть, а постомата нет в строках реестра. Дашборд показывает
+  // их отдельной цифрой («помыто вне плана»); здесь они должны быть в списке, иначе проверять
+  // их фото негде. Один ряд на постомат (по последнему отчёту), как и считает дашборд.
+  const outOfPlanRows = useMemo(() => {
+    // Только на листе, где лежит весь план месяца (planSheet): в сентябре это «Полная мойка» (10196 строк),
+    // а на «Наружной» всего 5 строк — там всё остальное ошибочно стало бы «вне плана».
+    if (periodConfig.rowsSource !== 'plan' || isDynamicIncidentSheet || !sheet || sheet.key !== periodConfig.planSheet) return []
+    const planIds = new Set((sheet.rows || []).map(r => String(r.postomat_id)))
+    if (planIds.size === 0) return []   // нет плана — как на дашборде: вне плана не считаем
+    const latest = new Map()
+    reports.forEach(report => {
+      // Те же правила, что у дашборда: ключ постомата и границы месяца по Алматы.
+      const id = String(report.location_id || report.postomat_id || report.location_data?.id || '').trim()
+      const day = isoDateAlmaty(report.submitted_at)
+      if (!id || planIds.has(id) || day < periodConfig.dateFrom || day > periodConfig.dateTo) return
+      const current = latest.get(id)
+      if (!current || reportTimestamp(report) > reportTimestamp(current)) latest.set(id, report)
+    })
+    return Array.from(latest.values())
+      .map(report => ({ ...reportToSourceRow(report), report_id: null, out_of_plan: true }))
+      .sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at))
+  }, [periodConfig.rowsSource, periodConfig.planSheet, periodConfig.dateFrom, periodConfig.dateTo, isDynamicIncidentSheet, sheet, reports])
+
   const sourceRows = useMemo(() => {
     const rows = isDynamicIncidentSheet
       ? reports.map(reportToSourceRow).sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at))
-      : (sheet?.rows || [])
+      : [...(sheet?.rows || []), ...outOfPlanRows]
     return excludedIds.size
       ? rows.filter(row => !excludedIds.has(String(row.postomat_id)))
       : rows
-  }, [isDynamicIncidentSheet, reports, sheet, excludedIds])
+  }, [isDynamicIncidentSheet, reports, sheet, excludedIds, outOfPlanRows])
 
   const visibleSourceRows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -557,6 +580,7 @@ export default function PstReview() {
       matched,
       withPhotos,
       missing: reviewRows.length - matched,
+      outOfPlan: reviewRows.filter(r => r.source.out_of_plan).length,
     }
   }, [reviewRows])
 
@@ -614,6 +638,7 @@ export default function PstReview() {
         'Есть фото': before + after + drive > 0 ? 'Да' : 'Нет',
         'Тип мойки': report?.work_type || sheet?.workType || '',
         'Куратор/клинер': row.curator || report?.cleaner_name || '',
+        'Вне плана': row.out_of_plan ? 'Да' : '',
       }
     })
 
@@ -661,10 +686,13 @@ export default function PstReview() {
       </div>
 
       <div className="pst-stats">
-        <div className="pst-stat-card"><div className="pst-stat-val">{stats.total}</div><div className="pst-stat-label">{fromPlan ? 'Строк из плана' : 'ID из Excel'}</div></div>
+        <div className="pst-stat-card"><div className="pst-stat-val">{stats.total}</div><div className="pst-stat-label">{fromPlan ? (stats.outOfPlan > 0 ? 'Строк (с внеплановыми)' : 'Строк из плана') : 'ID из Excel'}</div></div>
         <div className="pst-stat-card"><div className="pst-stat-val">{stats.matched}</div><div className="pst-stat-label">Сопоставлено</div></div>
         <div className="pst-stat-card"><div className="pst-stat-val">{stats.withPhotos}</div><div className="pst-stat-label">Есть фото</div></div>
         <div className="pst-stat-card"><div className="pst-stat-val">{stats.missing}</div><div className="pst-stat-label">Нет отчета</div></div>
+        {stats.outOfPlan > 0 && (
+          <div className="pst-stat-card"><div className="pst-stat-val">{stats.outOfPlan}</div><div className="pst-stat-label">Помыто вне плана</div></div>
+        )}
       </div>
 
       <div className="pst-toolbar">
@@ -745,7 +773,10 @@ export default function PstReview() {
                 : entry.matchMode === 'exact' ? 'ok' : entry.matchMode === 'latest' ? 'fallback' : 'miss'
               return (
                 <tr key={`${activeTab}-${row.postomat_id}-${index}`} className={index % 2 === 0 ? 'even' : 'odd'}>
-                  <td className="cell-id"><span className="chip-id">{row.postomat_id}</span></td>
+                  <td className="cell-id">
+                    <span className="chip-id">{row.postomat_id}</span>
+                    {row.out_of_plan && <span className="pr-status fallback" style={{ marginLeft: 6 }} title="Помыт вне плана месяца: в реестре плана этого постомата нет">вне плана</span>}
+                  </td>
                   <td>{row.city || '—'}</td>
                   <td className="cell-branch" title={row.branch}>{row.branch || '—'}</td>
                   <td className="cell-address" title={row.address}>{row.address || '—'}</td>
