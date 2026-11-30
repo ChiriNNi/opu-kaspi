@@ -12,8 +12,8 @@ import './PstReview.css'
 
 const REVIEW_PERIODS = [
   { key: 'november-2026', label: 'Ноябрь 2026', file: '/pst-review-list-november.json', dateFrom: '2026-11-01', dateTo: '2026-11-30', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'exterior' },
-  { key: 'october-2026', label: 'Октябрь 2026', file: '/pst-review-list-october.json', dateFrom: '2026-10-01', dateTo: '2026-10-31', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'exterior' },
-  { key: 'september-2026', label: 'Сентябрь 2026', file: '/pst-review-list-september.json', dateFrom: '2026-09-01', dateTo: '2026-09-30', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'full' },
+  { key: 'october-2026', label: 'Октябрь 2026', file: '/pst-review-list-october.json', dateFrom: '2026-10-01', dateTo: '2026-10-31', rowsSource: 'plan', dynamicIncidents: true },
+  { key: 'september-2026', label: 'Сентябрь 2026', file: '/pst-review-list-september.json', dateFrom: '2026-09-01', dateTo: '2026-09-30', rowsSource: 'plan', dynamicIncidents: true },
   { key: 'august-2026', label: 'Август 2026', file: '/pst-review-list.json', dateFrom: '2026-08-01', dateTo: '2026-08-31', rowsSource: 'excel', dynamicIncidents: true },
   { key: 'july-2026', label: 'Июль 2026', file: '/pst-review-list-july.json', dateFrom: '2026-07-01', dateTo: '2026-07-31', rowsSource: 'excel' },
 ]
@@ -339,9 +339,11 @@ export default function PstReview() {
   // их отдельной цифрой («помыто вне плана»); здесь они должны быть в списке, иначе проверять
   // их фото негде. Один ряд на постомат (по последнему отчёту), как и считает дашборд.
   const outOfPlanRows = useMemo(() => {
-    // Только на листе, где лежит весь план месяца (planSheet): в сентябре это «Полная мойка» (10196 строк),
-    // а на «Наружной» всего 5 строк — там всё остальное ошибочно стало бы «вне плана».
-    if (periodConfig.rowsSource !== 'plan' || isDynamicIncidentSheet || !sheet || sheet.key !== periodConfig.planSheet) return []
+    // Только на листе, где лежит весь план месяца (planSheet), и только в тех периодах, где он задан.
+    // Сейчас это ноябрь 2026; сентябрь и октябрь закрыты и сверены с Реализацией — их списки не меняем.
+    // Для нового месяца: planSheet — лист с полным планом ('exterior' или 'full'), иначе вне плана
+    // посчитается всё лишнее (например, на листе «Наружная» сентября всего 5 строк).
+    if (!periodConfig.planSheet || periodConfig.rowsSource !== 'plan' || isDynamicIncidentSheet || !sheet || sheet.key !== periodConfig.planSheet) return []
     const planIds = new Set((sheet.rows || []).map(r => String(r.postomat_id)))
     if (planIds.size === 0) return []   // нет плана — как на дашборде: вне плана не считаем
     const latest = new Map()
