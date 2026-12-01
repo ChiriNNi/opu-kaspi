@@ -11,6 +11,7 @@ import './PstReports.css'
 import './PstReview.css'
 
 const REVIEW_PERIODS = [
+  { key: 'december-2026', label: 'Декабрь 2026', file: '/pst-review-list-december.json', dateFrom: '2026-12-01', dateTo: '2026-12-31', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'exterior' },
   { key: 'november-2026', label: 'Ноябрь 2026', file: '/pst-review-list-november.json', dateFrom: '2026-11-01', dateTo: '2026-11-30', rowsSource: 'plan', dynamicIncidents: true, planSheet: 'exterior' },
   { key: 'october-2026', label: 'Октябрь 2026', file: '/pst-review-list-october.json', dateFrom: '2026-10-01', dateTo: '2026-10-31', rowsSource: 'plan', dynamicIncidents: true },
   { key: 'september-2026', label: 'Сентябрь 2026', file: '/pst-review-list-september.json', dateFrom: '2026-09-01', dateTo: '2026-09-30', rowsSource: 'plan', dynamicIncidents: true },
@@ -44,6 +45,9 @@ const formatDate = (value) => {
     minute: '2-digit',
   }).format(new Date(value))
 }
+
+// Один ключ постомата для всех сопоставлений (как на дашборде).
+const reportPostomatId = (report) => String(report.location_id || report.postomat_id || report.location_data?.id || '').trim()
 
 const reportToSourceRow = (report) => {
   const loc = report.location_data || {}
@@ -335,39 +339,56 @@ export default function PstReview() {
     [sheet]
   )
 
-  // Помытые вне плана месяца: отчёт есть, а постомата нет в строках реестра. Дашборд показывает
-  // их отдельной цифрой («помыто вне плана»); здесь они должны быть в списке, иначе проверять
-  // их фото негде. Один ряд на постомат (по последнему отчёту), как и считает дашборд.
-  const outOfPlanRows = useMemo(() => {
-    // Только на листе, где лежит весь план месяца (planSheet), и только в тех периодах, где он задан.
-    // Сейчас это ноябрь 2026; сентябрь и октябрь закрыты и сверены с Реализацией — их списки не меняем.
-    // Для нового месяца: planSheet — лист с полным планом ('exterior' или 'full'), иначе вне плана
-    // посчитается всё лишнее (например, на листе «Наружная» сентября всего 5 строк).
+  // Отчёты сверх «основного» на строку плана: вне плана месяца (постомата нет в реестре) и повторные
+  // (тот же постомат мыли ещё раз — в тот же день или в другой). Дашборд считает постоматы, а здесь
+  // каждый отчёт — отдельная строка, иначе фото повтора проверить негде. Основной отчёт строки —
+  // тот же, что выберет matchSourceRow: за плановую дату, иначе последний по постомату.
+  // Только для периодов с planSheet (сейчас ноябрь и декабрь 2026); сентябрь и октябрь закрыты, их не меняем.
+  const extraRows = useMemo(() => {
     if (!periodConfig.planSheet || periodConfig.rowsSource !== 'plan' || isDynamicIncidentSheet || !sheet || sheet.key !== periodConfig.planSheet) return []
-    const planIds = new Set((sheet.rows || []).map(r => String(r.postomat_id)))
-    if (planIds.size === 0) return []   // нет плана — как на дашборде: вне плана не считаем
-    const latest = new Map()
+    const planRows = new Map((sheet.rows || []).map(r => [String(r.postomat_id), r]))
+    if (planRows.size === 0) return []   // нет плана — как на дашборде: вне плана не считаем
+    const idOf = reportPostomatId
+    const inPeriod = []
     reports.forEach(report => {
-      // Те же правила, что у дашборда: ключ постомата и границы месяца по Алматы.
-      const id = String(report.location_id || report.postomat_id || report.location_data?.id || '').trim()
       const day = isoDateAlmaty(report.submitted_at)
-      if (!id || planIds.has(id) || day < periodConfig.dateFrom || day > periodConfig.dateTo) return
-      const current = latest.get(id)
-      if (!current || reportTimestamp(report) > reportTimestamp(current)) latest.set(id, report)
+      if (idOf(report) && day >= periodConfig.dateFrom && day <= periodConfig.dateTo) inPeriod.push(report)
     })
-    return Array.from(latest.values())
-      .map(report => ({ ...reportToSourceRow(report), report_id: null, out_of_plan: true }))
-      .sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at))
+    inPeriod.sort((a, b) => reportTimestamp(b) - reportTimestamp(a))   // новые первыми
+    const byExact = new Map()
+    const latestById = new Map()
+    inPeriod.forEach(report => {
+      const id = idOf(report)
+      const exactKey = `${id}|${isoDateAlmaty(report.submitted_at)}`
+      if (!byExact.has(exactKey)) byExact.set(exactKey, report)
+      if (!latestById.has(id)) latestById.set(id, report)
+    })
+    const primary = new Set()
+    planRows.forEach((row, id) => {
+      const main = byExact.get(`${id}|${row.last_cleaned_date}`) || latestById.get(id)
+      if (main) primary.add(main.id)
+    })
+    return inPeriod
+      .filter(report => !primary.has(report.id))
+      .map(report => {
+        const id = idOf(report)
+        const plan = planRows.get(id)
+        const base = plan
+          ? { ...plan, last_cleaned_date: isoDateAlmaty(report.submitted_at), submitted_at: report.submitted_at }
+          : reportToSourceRow(report)
+        return { ...base, report_id: report.id, extra_report: true, out_of_plan: !plan, duplicate: Boolean(plan) }
+      })
+      .sort((a, b) => new Date(a.submitted_at || 0) - new Date(b.submitted_at || 0))
   }, [periodConfig.rowsSource, periodConfig.planSheet, periodConfig.dateFrom, periodConfig.dateTo, isDynamicIncidentSheet, sheet, reports])
 
   const sourceRows = useMemo(() => {
     const rows = isDynamicIncidentSheet
       ? reports.map(reportToSourceRow).sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at))
-      : [...(sheet?.rows || []), ...outOfPlanRows]
+      : [...(sheet?.rows || []), ...extraRows]
     return excludedIds.size
       ? rows.filter(row => !excludedIds.has(String(row.postomat_id)))
       : rows
-  }, [isDynamicIncidentSheet, reports, sheet, excludedIds, outOfPlanRows])
+  }, [isDynamicIncidentSheet, reports, sheet, excludedIds, extraRows])
 
   const visibleSourceRows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -460,19 +481,26 @@ export default function PstReview() {
     const byExact = new Map()
     const byExactAll = new Map()
     const latestById = new Map()
-    reports.forEach(report => {
-      byId.set(Number(report.id), report)
+    // Для периодов с planSheet «основной» отчёт строки выбирается из тех же отчётов и в том же порядке
+    // (новые первыми, только внутри месяца по Алматы), что и в extraRows — иначе отчёт задвоится или потеряется.
+    const list = periodConfig.planSheet
+      ? reports
+        .filter(r => { const d = isoDateAlmaty(r.submitted_at); return d >= periodConfig.dateFrom && d <= periodConfig.dateTo })
+        .sort((a, b) => reportTimestamp(b) - reportTimestamp(a))
+      : reports
+    reports.forEach(report => byId.set(Number(report.id), report))
+    list.forEach(report => {
       const date = isoDateAlmaty(report.submitted_at)
-      const exactKey = `${String(report.location_id)}|${date}`
+      const exactKey = `${reportPostomatId(report)}|${date}`
       if (!byExact.has(exactKey)) byExact.set(exactKey, report)
       const exactReports = byExactAll.get(exactKey) || []
       exactReports.push(report)
       byExactAll.set(exactKey, exactReports)
-      const idKey = String(report.location_id)
+      const idKey = reportPostomatId(report)
       if (!latestById.has(idKey)) latestById.set(idKey, report)
     })
     return { byId, byExact, byExactAll, latestById }
-  }, [reports])
+  }, [reports, periodConfig.planSheet, periodConfig.dateFrom, periodConfig.dateTo])
 
   const matchSourceRow = useCallback((row) => {
     const byReportId = row.report_id ? reportIndexes.byId.get(Number(row.report_id)) : null
@@ -495,12 +523,14 @@ export default function PstReview() {
     return {
       source: row,
       report: byReportId || exact || latest || null,
-      reports: exactReports.length ? exactReports : latest ? [latest] : [],
+      reports: periodConfig.planSheet
+        ? (exact || latest ? [exact || latest] : [])
+        : exactReports.length ? exactReports : latest ? [latest] : [],
       matchMode: byReportId || exact || (noPlannedDate && latest)
         ? 'exact'
         : latest ? 'latest' : 'missing',
     }
-  }, [reportIndexes])
+  }, [reportIndexes, periodConfig.planSheet])
 
   // На "Инциденты" источник строк — live-отчёты (см. isDynamicIncidentSheet), каждый
   // со своим report_id и датой; один и тот же постомат может иметь несколько отдельных
@@ -520,6 +550,7 @@ export default function PstReview() {
       const key = [
         row.postomat_id || '',
         isIncidentSheet ? '' : (row.last_cleaned_date || ''),
+        row.extra_report ? `r${row.report_id}` : '',
         row.install_place || '',
         row.location_type || '',
         sheet?.key || '',
@@ -583,6 +614,7 @@ export default function PstReview() {
       withPhotos,
       missing: reviewRows.length - matched,
       outOfPlan: reviewRows.filter(r => r.source.out_of_plan).length,
+      duplicates: reviewRows.filter(r => r.source.duplicate).length,
     }
   }, [reviewRows])
 
@@ -641,6 +673,7 @@ export default function PstReview() {
         'Тип мойки': report?.work_type || sheet?.workType || '',
         'Куратор/клинер': row.curator || report?.cleaner_name || '',
         'Вне плана': row.out_of_plan ? 'Да' : '',
+        'Повтор': row.duplicate ? 'Да' : '',
       }
     })
 
@@ -688,10 +721,13 @@ export default function PstReview() {
       </div>
 
       <div className="pst-stats">
-        <div className="pst-stat-card"><div className="pst-stat-val">{stats.total}</div><div className="pst-stat-label">{fromPlan ? (stats.outOfPlan > 0 ? 'Строк (с внеплановыми)' : 'Строк из плана') : 'ID из Excel'}</div></div>
+        <div className="pst-stat-card"><div className="pst-stat-val">{stats.total}</div><div className="pst-stat-label">{fromPlan ? (stats.outOfPlan > 0 || stats.duplicates > 0 ? 'Строк (с внеплановыми и повторами)' : 'Строк из плана') : 'ID из Excel'}</div></div>
         <div className="pst-stat-card"><div className="pst-stat-val">{stats.matched}</div><div className="pst-stat-label">Сопоставлено</div></div>
         <div className="pst-stat-card"><div className="pst-stat-val">{stats.withPhotos}</div><div className="pst-stat-label">Есть фото</div></div>
         <div className="pst-stat-card"><div className="pst-stat-val">{stats.missing}</div><div className="pst-stat-label">Нет отчета</div></div>
+        {stats.duplicates > 0 && (
+          <div className="pst-stat-card"><div className="pst-stat-val">{stats.duplicates}</div><div className="pst-stat-label">Повторные отчёты</div></div>
+        )}
         {stats.outOfPlan > 0 && (
           <div className="pst-stat-card"><div className="pst-stat-val">{stats.outOfPlan}</div><div className="pst-stat-label">Помыто вне плана</div></div>
         )}
@@ -777,6 +813,7 @@ export default function PstReview() {
                 <tr key={`${activeTab}-${row.postomat_id}-${index}`} className={index % 2 === 0 ? 'even' : 'odd'}>
                   <td className="cell-id">
                     <span className="chip-id">{row.postomat_id}</span>
+                    {row.duplicate && <span className="pr-status fallback" style={{ marginLeft: 6 }} title="Повторный отчёт: этот постомат в периоде уже мыли, это ещё один отчёт">повтор</span>}
                     {row.out_of_plan && <span className="pr-status fallback" style={{ marginLeft: 6 }} title="Помыт вне плана месяца: в реестре плана этого постомата нет">вне плана</span>}
                   </td>
                   <td>{row.city || '—'}</td>
