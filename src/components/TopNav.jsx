@@ -17,8 +17,8 @@ const SUB_PAGES = {
     { label: 'Объекты',   path: '/objects',    roles: ['admin', 'partner', 'curator', 'auditor'] },
   ],
   washing: [
-    { label: 'Отчёты',    path: '/pst-reports', roles: ['admin', 'partner', 'curator', 'auditor', 'kaspi'] },
-    { label: 'Постоматы', path: '/locations',   roles: ['admin', 'partner', 'curator', 'auditor', 'kaspi'] },
+    { label: 'Отчёты',    path: '/pst-reports', roles: ['admin', 'partner', 'auditor', 'kaspi'] },
+    { label: 'Постоматы', path: '/locations',   roles: ['admin', 'partner', 'auditor', 'kaspi'] },
     { label: 'Список',    path: '/pst-list',    roles: ['admin', 'partner', 'auditor', 'kaspi'] },
     { label: 'Дашборд',   path: '/pst-dashboard', roles: ['admin', 'partner', 'auditor', 'kaspi'] },
     { label: 'Инциденты', path: '/incidents',   roles: ['admin', 'partner', 'auditor', 'kaspi'] },
