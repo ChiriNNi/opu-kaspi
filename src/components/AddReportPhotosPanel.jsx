@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ImagePlus, Loader2, UploadCloud, X } from 'lucide-react'
 import { extractImagesFromZip, isImageFile, isZipFile, uploadReviewerPhotos } from '../utils/pstPhotos'
+import { TIME_OF_DAY_RE, almatyDateOf, almatyTimeOf, formatDayRu } from '../utils/almatyTime'
 import './AddReportPhotosPanel.css'
 
 const formatSize = (bytes) => {
@@ -94,8 +95,10 @@ function DropSection({
   )
 }
 
+// reportOptions: [{ id, label, submittedAt }] when several reports of the day can take the photos.
 export default function AddReportPhotosPanel({
   reportId,
+  reportSubmittedAt,
   reportOptions = null,
   activeTab = 'before',
   onUploaded,
@@ -109,9 +112,19 @@ export default function AddReportPhotosPanel({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
+  // Фото получают дату выбранного отчёта; время выбирает проверяющий, по умолчанию — время отчёта.
+  const targetSubmittedAt = reportOptions?.find(opt => opt.id === targetId)?.submittedAt ?? reportSubmittedAt
+  const reportDay = almatyDateOf(targetSubmittedAt)
+  const [capturedTime, setCapturedTime] = useState(() => almatyTimeOf(targetSubmittedAt))
+  const [isTimeEdited, setIsTimeEdited] = useState(false)
+
   useEffect(() => {
     setTargetId(Number(reportId))
   }, [reportId])
+
+  useEffect(() => {
+    if (!isTimeEdited) setCapturedTime(almatyTimeOf(targetSubmittedAt))
+  }, [targetSubmittedAt, isTimeEdited])
 
   const liveItemsRef = useRef({ before: [], after: [] })
   useEffect(() => {
@@ -168,14 +181,17 @@ export default function AddReportPhotosPanel({
 
   const totalCount = beforeItems.length + afterItems.length
   const busy = unzippingBefore || unzippingAfter || submitting
+  const isTimeValid = TIME_OF_DAY_RE.test(capturedTime)
 
   const handleSubmit = async () => {
-    if (totalCount === 0 || busy) return
+    if (totalCount === 0 || busy || !isTimeValid || !reportDay) return
     setSubmitting(true)
     setError('')
     try {
       const result = await uploadReviewerPhotos({
         reportId: targetId,
+        reportSubmittedAt: targetSubmittedAt,
+        capturedTime,
         beforeFiles: beforeItems.map(x => x.file),
         afterFiles: afterItems.map(x => x.file),
       })
@@ -217,6 +233,23 @@ export default function AddReportPhotosPanel({
         </label>
       )}
 
+      <div className="arp-when">
+        <label htmlFor={`arp-time-${targetId}`} className="arp-when-label">Дата и время съёмки</label>
+        <span className="arp-when-date" title="Дата отчёта, её нельзя изменить">
+          {formatDayRu(reportDay) || '—'}
+        </span>
+        <input
+          id={`arp-time-${targetId}`}
+          type="time"
+          className="arp-when-time"
+          value={capturedTime}
+          onChange={e => { setCapturedTime(e.target.value); setIsTimeEdited(true) }}
+          disabled={submitting}
+          required
+        />
+        <span className="arp-when-hint">дата — день отчёта, время по Алматы</span>
+      </div>
+
       <div className="arp-grid">
         <DropSection
           title="До уборки"
@@ -253,7 +286,7 @@ export default function AddReportPhotosPanel({
           type="button"
           className="arp-btn-submit"
           onClick={handleSubmit}
-          disabled={totalCount === 0 || busy}
+          disabled={totalCount === 0 || busy || !isTimeValid || !reportDay}
         >
           {submitting ? (
             <><Loader2 size={14} className="spin" /> Загрузка...</>

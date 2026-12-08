@@ -5,7 +5,7 @@ import './AiReview.css'
 import api from '../api'
 
 // AI-проверка отчётов. Работает параллельно с ручной проверкой «PST на проверку» и ничего в ней не меняет: результаты
-// пишет отдельный сервис (auto-cleaner worker) в свои таблицы, страница читает их через /api/ai/* бэкенда (только админ,
+// пишет отдельный сервис (auto-cleaner worker) в свои таблицы, страница читает их через /api/ai/* бэкенда (админ и аудитор,
 // общий api-клиент с токеном). Фото — через существующий /api/pst/img. Если /api/ai выключен (404) — страница так и пишет.
 
 const DECISIONS = {
@@ -15,7 +15,7 @@ const DECISIONS = {
   REVIEW:        { label: 'Проверить',      tone: 'info' },
 }
 const FILTERS = [
-  { key: 'admin', label: 'На проверку админу' },
+  { key: 'admin', label: 'На проверку' },
   { key: 'all', label: 'Все' },
   { key: 'NOT_CLEAN', label: 'Не чисто' },
   { key: 'CANNOT_ASSESS', label: 'Нельзя оценить' },
@@ -94,7 +94,7 @@ function PairCard({ pair, onZoom }) {
   )
 }
 
-// Отзыв админа о решении AI по отчёту → auto_cleaner.labels (разметка для следующей версии модели)
+// Отзыв проверяющего (админ или аудитор) о решении AI по отчёту → auto_cleaner.labels (разметка для следующей версии модели)
 function Feedback({ reportId }) {
   const [sent, setSent] = useState(null)
   const [err, setErr] = useState(false)
@@ -136,7 +136,7 @@ function ReportModal({ report, onClose }) {
           </div>
         </div>
         <div className="ai-note">
-          Решение AI — подсказка. Окончательное решение принимает администратор в «PST на проверку».
+          Решение AI — подсказка. Окончательное решение принимает проверяющий в «PST на проверку».
           {' '}<Feedback reportId={report.report_id} />
         </div>
         <div className="ai-pairs">

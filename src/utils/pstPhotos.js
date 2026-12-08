@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { TIME_OF_DAY_RE, almatyDateOf, almatyTimeToIso } from './almatyTime'
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://opu.ic-group.kz'
 
@@ -41,30 +42,29 @@ export function countVisiblePhotos(photos, includeHidden = false) {
   return includeHidden ? list.length : list.filter(p => !p?.hidden).length
 }
 
-function fileCapturedIso(file, fallbackIso) {
-  if (file?.lastModified) {
-    const d = new Date(file.lastModified)
-    if (!Number.isNaN(d.getTime())) return d.toISOString()
-  }
-  return fallbackIso
-}
-
-export async function uploadReviewerPhotos({ reportId, beforeFiles = [], afterFiles = [] }) {
+// Фото проверяющего получают день отчёта и выбранное время (по Алматы), а не дату файла
+// и не момент загрузки. Сервер сам считает момент из captured_time и дня отчёта;
+// before/after_captured_at с тем же моментом нужны только серверу прежней версии.
+export async function uploadReviewerPhotos({ reportId, reportSubmittedAt, capturedTime, beforeFiles = [], afterFiles = [] }) {
   const token = localStorage.getItem('token')
   if (!token) throw new Error('Требуется авторизация')
   if (!beforeFiles.length && !afterFiles.length) {
     throw new Error('Выберите хотя бы одно фото')
   }
+  const reportDay = almatyDateOf(reportSubmittedAt)
+  if (!reportDay) throw new Error('Не удалось определить дату отчёта')
+  if (!TIME_OF_DAY_RE.test(capturedTime || '')) throw new Error('Укажите время съёмки')
 
-  const nowIso = new Date().toISOString()
+  const capturedIso = almatyTimeToIso(reportDay, capturedTime)
   const formData = new FormData()
+  formData.append('captured_time', capturedTime)
   beforeFiles.forEach(file => {
     formData.append('before', file, file.name)
-    formData.append('before_captured_at', fileCapturedIso(file, nowIso))
+    formData.append('before_captured_at', capturedIso)
   })
   afterFiles.forEach(file => {
     formData.append('after', file, file.name)
-    formData.append('after_captured_at', fileCapturedIso(file, nowIso))
+    formData.append('after_captured_at', capturedIso)
   })
 
   // Сырой fetch (не axios с Content-Type: application/json) — стабильно работает с FormData на iOS Safari и ПК.

@@ -75,6 +75,49 @@
   border-color: #8fc640;
 }
 
+.arp-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(26, 29, 30, 0.65);
+}
+
+.arp-when-date {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #eef0ea;
+  color: #1A1D1E;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.arp-when-time {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(26, 29, 30, 0.14);
+  background: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1A1D1E;
+  font-family: inherit;
+  outline: none;
+}
+.arp-when-time:focus {
+  border-color: #8fc640;
+}
+.arp-when-time:invalid {
+  border-color: #fca5a5;
+}
+
+.arp-when-hint {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(26, 29, 30, 0.45);
+}
+
 .arp-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
