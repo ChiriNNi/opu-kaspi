@@ -312,6 +312,7 @@ function PhotoModal({ report, reportDetails = [], sourceRow, isAdmin, canAddPhot
           <AddReportPhotosPanel
             reportId={report.id}
             reportSubmittedAt={report.submitted_at}
+            reportLocation={report.location_data}
             reportOptions={reportOptions}
             activeTab={tab}
             onUploaded={handlePhotosUploaded}
