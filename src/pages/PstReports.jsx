@@ -400,6 +400,7 @@ function PhotoModal({ report, isAdmin, canAddPhotos, onReportUpdate, onClose }) 
         {canAddPhotos && addingPhotos && (
           <AddReportPhotosPanel
             reportId={report.id}
+            reportSubmittedAt={report.submitted_at}
             activeTab={tab}
             onUploaded={handlePhotosUploaded}
             onClose={() => setAddingPhotos(false)}

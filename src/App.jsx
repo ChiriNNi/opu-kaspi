@@ -203,6 +203,7 @@ export default function App() {
           <Route path="/pst-dashboard" element={<PstDashboard />} />
           <Route path="/incidents"   element={<PstIncidents />} />
           <Route path="/pst-review"  element={<PstReview />} />
+          <Route path="/ai-review"   element={<AiReview />} />
           <Route path="*"            element={<Navigate to="/checklists" replace />} />
         </Routes>
       </Layout>

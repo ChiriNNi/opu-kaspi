@@ -180,6 +180,7 @@ function PhotoModal({ report, reportDetails = [], sourceRow, isAdmin, canAddPhot
       ? reportDetails.map(r => ({
           id: r.id,
           label: `Отчёт #${r.id} · ${formatDate(r.submitted_at)}`,
+          submittedAt: r.submitted_at,
         }))
       : null
   ), [reportDetails])
@@ -310,6 +311,7 @@ function PhotoModal({ report, reportDetails = [], sourceRow, isAdmin, canAddPhot
         {canAddPhotos && addingPhotos && (
           <AddReportPhotosPanel
             reportId={report.id}
+            reportSubmittedAt={report.submitted_at}
             reportOptions={reportOptions}
             activeTab={tab}
             onUploaded={handlePhotosUploaded}
