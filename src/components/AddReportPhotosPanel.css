@@ -1,0 +1,344 @@
+.arp-panel {
+  margin: 12px 24px 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(143, 198, 64, 0.4);
+  background: #f8fbf2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.arp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arp-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #1A1D1E;
+}
+
+.arp-sub {
+  margin-top: 2px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(26, 29, 30, 0.52);
+}
+
+.arp-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(26, 29, 30, 0.1);
+  background: #fff;
+  color: rgba(26, 29, 30, 0.55);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.arp-close:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+.arp-report-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(26, 29, 30, 0.65);
+}
+
+.arp-report-select select {
+  flex: 1;
+  max-width: 320px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(26, 29, 30, 0.14);
+  background: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1A1D1E;
+  font-family: inherit;
+  outline: none;
+}
+.arp-report-select select:focus {
+  border-color: #8fc640;
+}
+
+.arp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .arp-panel {
+    margin: 10px 14px 0;
+    padding: 12px;
+  }
+  .arp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.arp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(26, 29, 30, 0.08);
+  transition: border-color 0.15s;
+}
+
+.arp-section.is-highlighted {
+  border-color: rgba(143, 198, 64, 0.65);
+}
+
+.arp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(26, 29, 30, 0.6);
+}
+
+.arp-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eaf5d8;
+  color: #4f7318;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.arp-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 10px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(26, 29, 30, 0.2);
+  background: #f8f9f5;
+  color: rgba(26, 29, 30, 0.62);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+}
+.arp-drop:hover,
+.arp-drop.is-dragging {
+  border-color: #8fc640;
+  background: #f1f9e3;
+  color: #4a6f14;
+}
+.arp-drop.is-busy {
+  cursor: default;
+  border-style: solid;
+  border-color: #8fc640;
+  background: #f1f9e3;
+  color: #4a6f14;
+}
+
+.arp-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 118px;
+  overflow-y: auto;
+}
+
+.arp-preview-item {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(26, 29, 30, 0.1);
+  background: #f0f2ec;
+  flex-shrink: 0;
+}
+
+.arp-preview-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.arp-preview-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: rgba(26, 29, 30, 0.55);
+  text-transform: uppercase;
+}
+
+.arp-preview-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(26, 29, 30, 0.78);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.arp-preview-remove:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+.arp-preview-size {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.arp-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.arp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.arp-btn-cancel {
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(26, 29, 30, 0.14);
+  background: #fff;
+  color: rgba(26, 29, 30, 0.65);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.arp-btn-cancel:hover:not(:disabled) {
+  background: #f5f6f2;
+}
+
+.arp-btn-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 9px;
+  border: none;
+  background: #1A1D1E;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s, color 0.15s;
+}
+.arp-btn-submit:hover:not(:disabled) {
+  background: #8fc640;
+  color: #1A1D1E;
+}
+.arp-btn-submit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Кнопка "+ Добавить фото" в шапке вкладок модалки */
+.modal-tab-add-btn {
+  margin-left: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(143, 198, 64, 0.55);
+  background: #f3fae6;
+  color: #4a6f14;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.modal-tab-add-btn:hover,
+.modal-tab-add-btn.active {
+  background: #8fc640;
+  border-color: #8fc640;
+  color: #1A1D1E;
+}
+
+/* Бейдж успеха после добавления фото */
+.arp-toast {
+  margin: 10px 24px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #edf7dc;
+  border: 1px solid rgba(143, 198, 64, 0.45);
+  color: #3f6212;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Метка на превью для дозагруженных проверяющим фото */
+.photo-added-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: rgba(90, 125, 32, 0.9);
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1.1;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}

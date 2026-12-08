@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  AlertCircle, Building2, CalendarClock, Download, Eye, Image,
-  MapPin, RefreshCw, Search, X
+  AlertCircle, Building2, CalendarClock, CheckCircle2, Download, Eye, Image,
+  ImagePlus, MapPin, RefreshCw, Search, X
 } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import api from '../api'
 import DatePicker from '../components/DatePicker'
+import AddReportPhotosPanel from '../components/AddReportPhotosPanel'
+import { canAddReviewerPhotos, countVisiblePhotos } from '../utils/pstPhotos'
 import { useStore } from '../store'
 import './PstReports.css'
 import './PstReview.css'
@@ -147,10 +149,12 @@ function PhotoLightbox({ photos, index, label, onClose }) {
   )
 }
 
-function PhotoModal({ report, sourceRow, isAdmin, onReportUpdate, onClose }) {
+function PhotoModal({ report, reportDetails = [], sourceRow, isAdmin, canAddPhotos, onReportUpdate, onPhotosAdded, onClose }) {
   const [tab, setTab] = useState('before')
   const [lightbox, setLightbox] = useState(null)
   const [savingPhoto, setSavingPhoto] = useState('')
+  const [addingPhotos, setAddingPhotos] = useState(false)
+  const [uploadNotice, setUploadNotice] = useState('')
   const beforeAll = report.before_photos || []
   const afterAll = report.after_photos || []
   const before = isAdmin ? beforeAll : beforeAll.filter(p => !p?.hidden)
@@ -170,6 +174,26 @@ function PhotoModal({ report, sourceRow, isAdmin, onReportUpdate, onClose }) {
       ? [...after, ...driveAfter]
       : drive
   const loc = report.location_data || {}
+
+  const reportOptions = useMemo(() => (
+    reportDetails.length > 1
+      ? reportDetails.map(r => ({
+          id: r.id,
+          label: `Отчёт #${r.id} · ${formatDate(r.submitted_at)}`,
+        }))
+      : null
+  ), [reportDetails])
+
+  const handlePhotosUploaded = (updatedSingleReport, added) => {
+    onPhotosAdded?.(updatedSingleReport)
+    setAddingPhotos(false)
+    const parts = []
+    if (added?.before > 0) parts.push(`до +${added.before}`)
+    if (added?.after > 0) parts.push(`после +${added.after}`)
+    setUploadNotice(parts.length ? `Фото добавлены (${parts.join(', ')})` : 'Фото добавлены')
+    if (added?.after > 0 && !added?.before) setTab('after')
+    else if (added?.before > 0 && !added?.after) setTab('before')
+  }
 
   const toggleDrivePhoto = async (photo, e) => {
     e.stopPropagation()
@@ -264,7 +288,34 @@ function PhotoModal({ report, sourceRow, isAdmin, onReportUpdate, onClose }) {
               {isAdmin && hiddenDriveCount > 0 ? ` · скрыто ${hiddenDriveCount}` : ''}
             </button>
           )}
+          {canAddPhotos && (
+            <button
+              type="button"
+              className={`modal-tab-add-btn ${addingPhotos ? 'active' : ''}`}
+              onClick={() => { setAddingPhotos(v => !v); setUploadNotice('') }}
+            >
+              <ImagePlus size={14} />
+              Добавить фото
+            </button>
+          )}
         </div>
+
+        {uploadNotice && (
+          <div className="arp-toast">
+            <CheckCircle2 size={14} />
+            <span>{uploadNotice}</span>
+          </div>
+        )}
+
+        {canAddPhotos && addingPhotos && (
+          <AddReportPhotosPanel
+            reportId={report.id}
+            reportOptions={reportOptions}
+            activeTab={tab}
+            onUploaded={handlePhotosUploaded}
+            onClose={() => setAddingPhotos(false)}
+          />
+        )}
 
         <div className="modal-photos">
           {photos.length === 0 ? (
@@ -272,6 +323,14 @@ function PhotoModal({ report, sourceRow, isAdmin, onReportUpdate, onClose }) {
           ) : photos.map((photo, index) => (
             <button key={index} type="button" className="photo-thumb" onClick={() => setLightbox(index)}>
               <img src={photoUrl(photo, 'thumb')} alt={`фото ${index + 1}`} />
+              {canAddPhotos && photo?.addedBy && (
+                <span
+                  className="photo-added-badge"
+                  title={`Дополнил: ${photo.addedBy.name || 'проверяющий'}`}
+                >
+                  Доп.
+                </span>
+              )}
               <div className="photo-size">{photo?.driveId ? 'Drive' : photo?.sizeBytes ? `${Math.round(photo.sizeBytes / 1024)} КБ` : ''}</div>
               {isAdmin && (photo?.driveId || photo?.path) && (() => {
                 const toggle = photo.driveId ? toggleDrivePhoto : togglePhoto
@@ -309,6 +368,7 @@ function PhotoModal({ report, sourceRow, isAdmin, onReportUpdate, onClose }) {
 export default function PstReview() {
   const { user } = useStore()
   const isAdmin = user?.role === 'admin'
+  const canAddPhotos = canAddReviewerPhotos(user)
   const [period, setPeriod] = useState(REVIEW_PERIODS[0].key)
   const [book, setBook] = useState(null)
   const [activeTab, setActiveTab] = useState('full')
@@ -614,13 +674,36 @@ export default function PstReview() {
           return { ...report, before_photos: [], after_photos: [], drive_photos: [] }
         }
       }))
-      setActivePhoto({ report: combineReports(details), sourceRow: entry.source })
+      setActivePhoto({ report: combineReports(details), details, sourceRow: entry.source })
     } catch {
-      setActivePhoto({ report: { ...entry.report, before_photos: [], after_photos: [], drive_photos: [] }, sourceRow: entry.source })
+      const fallback = { ...entry.report, before_photos: [], after_photos: [], drive_photos: [] }
+      setActivePhoto({ report: fallback, details: [fallback], sourceRow: entry.source })
     } finally {
       setDetailLoadingKey('')
     }
   }
+
+  const handlePhotosAdded = useCallback((updatedSingleReport) => {
+    if (!updatedSingleReport?.id) return
+    setActivePhoto(prev => {
+      if (!prev) return prev
+      const baseDetails = prev.details?.length ? prev.details : [prev.report]
+      const nextDetails = baseDetails.map(item => (
+        Number(item.id) === Number(updatedSingleReport.id) ? updatedSingleReport : item
+      ))
+      return { ...prev, details: nextDetails, report: combineReports(nextDetails) }
+    })
+    setReports(prev => prev.map(r => (
+      Number(r.id) === Number(updatedSingleReport.id)
+        ? {
+            ...r,
+            before_count: countVisiblePhotos(updatedSingleReport.before_photos, isAdmin),
+            after_count: countVisiblePhotos(updatedSingleReport.after_photos, isAdmin),
+            drive_count: countVisiblePhotos(updatedSingleReport.drive_photos, isAdmin),
+          }
+        : r
+    )))
+  }, [isAdmin])
 
   const resetFilters = () => {
     setSearch('')
@@ -807,8 +890,14 @@ export default function PstReview() {
                       type="button"
                       className={`btn-view pr-eye ${hasPhotos ? 'complete' : ''}`}
                       onClick={() => openPhotos(entry)}
-                      disabled={!report || !hasPhotos || detailLoadingKey === loadingKey}
-                      title={report ? (hasPhotos ? 'Посмотреть фото' : 'В отчете нет фото') : 'Нет отчета по POSTOMAT_ID и типу мойки'}
+                      disabled={!report || (!hasPhotos && !canAddPhotos) || detailLoadingKey === loadingKey}
+                      title={
+                        !report
+                          ? 'Нет отчета по POSTOMAT_ID и типу мойки'
+                          : hasPhotos
+                            ? (canAddPhotos ? 'Посмотреть или дополнить фото' : 'Посмотреть фото')
+                            : (canAddPhotos ? 'Открыть и добавить фото' : 'В отчете нет фото')
+                      }
                     >
                       {detailLoadingKey === loadingKey ? <RefreshCw size={14} className="spin" /> : hasPhotos ? <Eye size={14} /> : <Image size={14} />}
                     </button>
@@ -823,9 +912,21 @@ export default function PstReview() {
       {activePhoto && (
         <PhotoModal
           report={activePhoto.report}
+          reportDetails={activePhoto.details || []}
           sourceRow={activePhoto.sourceRow}
           isAdmin={isAdmin}
-          onReportUpdate={(report) => setActivePhoto(prev => prev ? { ...prev, report } : prev)}
+          canAddPhotos={canAddPhotos}
+          onReportUpdate={(report) => setActivePhoto(prev => {
+            if (!prev) return prev
+            const syncDetails = (prev.details || []).map(detail => ({
+              ...detail,
+              before_photos: (report.before_photos || []).filter(p => Number(p._reportId ?? report.id) === Number(detail.id)),
+              after_photos: (report.after_photos || []).filter(p => Number(p._reportId ?? report.id) === Number(detail.id)),
+              drive_photos: (report.drive_photos || []).filter(p => Number(p._reportId ?? report.id) === Number(detail.id)),
+            }))
+            return { ...prev, report, details: syncDetails.length ? syncDetails : prev.details }
+          })}
+          onPhotosAdded={handlePhotosAdded}
           onClose={() => setActivePhoto(null)}
         />
       )}

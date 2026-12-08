@@ -9,6 +9,8 @@ import {
   CheckCircle2, AlertTriangle, ImagePlus, Loader2
 } from 'lucide-react'
 import DatePicker from '../components/DatePicker'
+import AddReportPhotosPanel from '../components/AddReportPhotosPanel'
+import { canAddReviewerPhotos, countVisiblePhotos, extractImagesFromZip, isZipFile } from '../utils/pstPhotos'
 import { useStore } from '../store'
 import './PstReports.css'
 
@@ -250,8 +252,10 @@ function ZoomableLightbox({ photos, index, label, onClose }) {
   )
 }
 
-function PhotoModal({ report, isAdmin, onReportUpdate, onClose }) {
+function PhotoModal({ report, isAdmin, canAddPhotos, onReportUpdate, onClose }) {
   const [savingPhoto, setSavingPhoto] = useState('')
+  const [addingPhotos, setAddingPhotos] = useState(false)
+  const [uploadNotice, setUploadNotice] = useState('')
   const reportLocationId = String(report.location_id || report.location_data?.id || '')
   const isReportDrivePhoto = (photo) => !photo?.postomatId || String(photo.postomatId) === reportLocationId
   const drivePhotos = (isAdmin ? (report.drive_photos ?? []) : (report.drive_photos ?? []).filter(p => !p?.hidden))
@@ -273,6 +277,17 @@ function PhotoModal({ report, isAdmin, onReportUpdate, onClose }) {
       ? [...ownAfter, ...driveAfter]
       : drivePhotos
   const [lightbox, setLightbox] = useState(null) // { i }
+
+  const handlePhotosUploaded = (updatedReport, added) => {
+    onReportUpdate?.(updatedReport)
+    setAddingPhotos(false)
+    const parts = []
+    if (added?.before > 0) parts.push(`до +${added.before}`)
+    if (added?.after > 0) parts.push(`после +${added.after}`)
+    setUploadNotice(parts.length ? `Фото добавлены (${parts.join(', ')})` : 'Фото добавлены')
+    if (added?.after > 0 && !added?.before) setTab('after')
+    else if (added?.before > 0 && !added?.after) setTab('before')
+  }
 
   const toggleDrivePhoto = async (photo, e) => {
     e.stopPropagation()
@@ -363,7 +378,33 @@ function PhotoModal({ report, isAdmin, onReportUpdate, onClose }) {
               {isAdmin && hiddenDriveCount > 0 ? ` · скрыто ${hiddenDriveCount}` : ''}
             </button>
           )}
+          {canAddPhotos && (
+            <button
+              type="button"
+              className={`modal-tab-add-btn ${addingPhotos ? 'active' : ''}`}
+              onClick={() => { setAddingPhotos(v => !v); setUploadNotice('') }}
+            >
+              <ImagePlus size={14} />
+              Добавить фото
+            </button>
+          )}
         </div>
+
+        {uploadNotice && (
+          <div className="arp-toast">
+            <CheckCircle2 size={14} />
+            <span>{uploadNotice}</span>
+          </div>
+        )}
+
+        {canAddPhotos && addingPhotos && (
+          <AddReportPhotosPanel
+            reportId={report.id}
+            activeTab={tab}
+            onUploaded={handlePhotosUploaded}
+            onClose={() => setAddingPhotos(false)}
+          />
+        )}
 
         <div className="modal-photos">
           {photos.length === 0 ? (
@@ -374,6 +415,14 @@ function PhotoModal({ report, isAdmin, onReportUpdate, onClose }) {
               return (
                 <button key={i} type="button" className="photo-thumb" onClick={() => setLightbox({ i })}>
                   <img src={src} alt={`фото ${i + 1}`} />
+                  {canAddPhotos && p.addedBy && (
+                    <span
+                      className="photo-added-badge"
+                      title={`Дополнил: ${p.addedBy.name || 'проверяющий'}`}
+                    >
+                      Доп.
+                    </span>
+                  )}
                   <div className="photo-size">{p.sizeBytes ? `${Math.round(p.sizeBytes / 1024)} КБ` : p.driveId ? 'Drive' : ''}</div>
                   {isAdmin && (p.driveId || p.path) && (() => {
                     const toggle = p.driveId ? toggleDrivePhoto : togglePhoto
@@ -486,23 +535,6 @@ const warehouseLocationId = (rawNumber, beforeAt) => {
   const base = isNaN(d.getTime()) ? new Date() : d
   const p = (n) => String(n).padStart(2, '0')
   return `SKLAD-${base.getFullYear()}${p(base.getMonth() + 1)}${p(base.getDate())}-${p(base.getHours())}${p(base.getMinutes())}${p(base.getSeconds())}`
-}
-const IMAGE_EXT_RE = /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i
-const isZipFile = (file) => /\.zip$/i.test(file.name) || file.type === 'application/zip' || file.type === 'application/x-zip-compressed'
-
-// Распаковывает zip и вытаскивает из него только файлы-картинки (папки внутри
-// архива игнорируем, всё складываем в один плоский список).
-const extractImagesFromZip = async (zipFile) => {
-  const buffer = await zipFile.arrayBuffer()
-  const zip = await JSZip.loadAsync(buffer)
-  const entries = Object.values(zip.files).filter(f => !f.dir && IMAGE_EXT_RE.test(f.name))
-  const files = []
-  for (const entry of entries) {
-    const blob = await entry.async('blob')
-    const name = entry.name.split('/').pop()
-    files.push(new File([blob], name, { type: blob.type || 'image/jpeg' }))
-  }
-  return files
 }
 
 // Модалка ручной загрузки отчёта администратором: ID постомата → тип мойки →
@@ -878,6 +910,7 @@ function UploadReportModal({ onClose, onUploaded }) {
 export default function PstReports() {
   const { user } = useStore()
   const isAdmin = user?.role === 'admin'
+  const canAddPhotos = canAddReviewerPhotos(user)
   const isAuditor = ['auditor', 'kaspi'].includes(user?.role)
   const [rows, setRows]           = useState([])
   const [loading, setLoading]     = useState(true)
@@ -1364,7 +1397,16 @@ export default function PstReports() {
         <PhotoModal
           report={activeReport}
           isAdmin={isAdmin}
-          onReportUpdate={setActiveReport}
+          canAddPhotos={canAddPhotos}
+          onReportUpdate={(updated) => {
+            setActiveReport(updated)
+            setRows(prev => prev.map(r => r.id === updated.id ? {
+              ...r,
+              before_count: countVisiblePhotos(updated.before_photos, isAdmin),
+              after_count: countVisiblePhotos(updated.after_photos, isAdmin),
+              drive_count: countVisiblePhotos(updated.drive_photos, isAdmin),
+            } : r))
+          }}
           onClose={() => setActiveReport(null)}
         />
       )}
