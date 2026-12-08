@@ -99,6 +99,7 @@ function DropSection({
 export default function AddReportPhotosPanel({
   reportId,
   reportSubmittedAt,
+  reportLocation,
   reportOptions = null,
   activeTab = 'before',
   onUploaded,
@@ -191,6 +192,7 @@ export default function AddReportPhotosPanel({
       const result = await uploadReviewerPhotos({
         reportId: targetId,
         reportSubmittedAt: targetSubmittedAt,
+        reportLocation,
         capturedTime,
         beforeFiles: beforeItems.map(x => x.file),
         afterFiles: afterItems.map(x => x.file),

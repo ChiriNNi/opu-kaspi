@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { TIME_OF_DAY_RE, almatyDateOf, almatyTimeToIso } from './almatyTime'
+import { stampPhotoFile } from './photoStamp'
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://opu.ic-group.kz'
 
@@ -45,7 +46,8 @@ export function countVisiblePhotos(photos, includeHidden = false) {
 // Фото проверяющего получают день отчёта и выбранное время (по Алматы), а не дату файла
 // и не момент загрузки. Сервер сам считает момент из captured_time и дня отчёта;
 // before/after_captured_at с тем же моментом нужны только серверу прежней версии.
-export async function uploadReviewerPhotos({ reportId, reportSubmittedAt, capturedTime, beforeFiles = [], afterFiles = [] }) {
+// На каждое фото, как у клинера, наносится рамка: этот момент, адрес и город постомата отчёта.
+export async function uploadReviewerPhotos({ reportId, reportSubmittedAt, reportLocation, capturedTime, beforeFiles = [], afterFiles = [] }) {
   const token = localStorage.getItem('token')
   if (!token) throw new Error('Требуется авторизация')
   if (!beforeFiles.length && !afterFiles.length) {
@@ -56,13 +58,23 @@ export async function uploadReviewerPhotos({ reportId, reportSubmittedAt, captur
   if (!TIME_OF_DAY_RE.test(capturedTime || '')) throw new Error('Укажите время съёмки')
 
   const capturedIso = almatyTimeToIso(reportDay, capturedTime)
+  const stamp = { submittedAt: capturedIso, address: reportLocation?.address || '', city: reportLocation?.city || '' }
+  const stampAll = (files) => Promise.all(files.map(async file => {
+    try {
+      return await stampPhotoFile(file, stamp)
+    } catch (err) {
+      throw new Error(`Не удалось обработать фото «${file.name}»: ${err.message}`)
+    }
+  }))
+  const [stampedBefore, stampedAfter] = [await stampAll(beforeFiles), await stampAll(afterFiles)]
+
   const formData = new FormData()
   formData.append('captured_time', capturedTime)
-  beforeFiles.forEach(file => {
+  stampedBefore.forEach(file => {
     formData.append('before', file, file.name)
     formData.append('before_captured_at', capturedIso)
   })
-  afterFiles.forEach(file => {
+  stampedAfter.forEach(file => {
     formData.append('after', file, file.name)
     formData.append('after_captured_at', capturedIso)
   })
