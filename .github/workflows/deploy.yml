@@ -1,11 +1,18 @@
 name: Deploy
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
 
+# Two deploys never run at the same time; a newer push waits for the running one instead of cutting it off.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'deploy-production' || github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,16 +21,75 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
-      - name: Install and build
-        run: npm ci && npm run build
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
 
       - name: Deploy to server
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: 77.246.247.208
-          username: icgroup
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "dist/*"
-          target: /usr/share/nginx/html/
-          strip_components: 1
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          # the server's own host key: the deploy refuses to talk to anything else
+          KNOWN_HOST: "77.246.247.208 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJTqpHWt+UTrCzPUlGifGD7TRSoDJEIyQaffDP386Qsk"
+        run: |
+          test -f dist/index.html
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOST" > ~/.ssh/known_hosts
+          # One SSH connection carries the whole site: new connections from GitHub to the server are sometimes
+          # dropped on the way, so the old deploy, which opened about seven of them, failed at random. On the
+          # server the files land in a temporary folder first, then go to the site, index.html last and by an
+          # atomic rename, so visitors never get a page whose assets are missing. Retrying is safe.
+          for attempt in 1 2 3 4 5; do
+            if tar -C dist -czf - . | ssh -i ~/.ssh/deploy_key \
+                -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+                -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+                icgroup@77.246.247.208 '
+                  set -eu
+                  site=/usr/share/nginx/html
+                  incoming=$(mktemp -d)
+                  trap "rm -rf \"$incoming\"" EXIT
+                  tar -xzf - -C "$incoming"
+                  test -f "$incoming/index.html"
+                  tar -C "$incoming" -cf - --exclude=./index.html . | tar -C "$site" -xf - --no-same-owner
+                  cp "$incoming/index.html" "$site/.index.html.new"
+                  mv -f "$site/.index.html.new" "$site/index.html"
+                  echo "deployed: $(grep -o "/assets/index-[A-Za-z0-9_-]*\.js" "$site/index.html" | head -1)"
+                '; then
+              exit 0
+            fi
+            echo "attempt $attempt failed, retrying in $((attempt * 15)) s"
+            sleep $((attempt * 15))
+          done
+          echo "the server could not be reached in 5 attempts"
+          exit 1
+
+      - name: Check the live site
+        run: |
+          expected=$(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' dist/index.html | head -1)
+          live=$(curl -fsS --retry 3 https://opu.ic-group.kz/ | grep -o '/assets/index-[A-Za-z0-9_-]*\.js' | head -1)
+          echo "expected $expected, live $live"
+          test "$expected" = "$live"
