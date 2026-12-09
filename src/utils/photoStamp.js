@@ -41,11 +41,19 @@ const drawFittedStampLine = (context, text, x, y, maxWidth) => {
   context.fillText(`${fittedText}...`, x, y);
 };
 
+// Подпись строго пропорциональна кадру. Эталон — фото мойщика 480×640 (узкая сторона 480).
+// Считаем по прежним формулам на кадре, приведённом к узкой стороне 480, и масштабируем обратно:
+// для 480×640 и 640×480 получаются ровно прежние числа, для фото другого размера (например,
+// добавленного проверяющим 390×520) — та же подпись относительно кадра.
+const STAMP_BASE_SIDE = 480;
 const drawPhotoStamp = (context, canvas, stamp) => {
-  const padding = Math.max(18, Math.round(canvas.width * 0.035));
-  const lineHeight = Math.max(28, Math.round(canvas.width * 0.038));
-  const titleFontSize = Math.max(24, Math.round(canvas.width * 0.036));
-  const addressFontSize = Math.max(20, Math.round(canvas.width * 0.03));
+  const k = Math.min(canvas.width, canvas.height) / STAMP_BASE_SIDE;
+  const baseWidth = canvas.width / k;
+  const scaled = (v) => Math.max(1, Math.round(v * k));
+  const padding = scaled(Math.max(18, Math.round(baseWidth * 0.035)));
+  const lineHeight = scaled(Math.max(28, Math.round(baseWidth * 0.038)));
+  const titleFontSize = scaled(Math.max(24, Math.round(baseWidth * 0.036)));
+  const addressFontSize = scaled(Math.max(20, Math.round(baseWidth * 0.03)));
   const maxTextWidth = canvas.width - padding * 2;
   const stampHeight = padding * 2 + lineHeight * 3;
   const stampTop = canvas.height - stampHeight;
@@ -59,7 +67,7 @@ const drawPhotoStamp = (context, canvas, stamp) => {
 
   context.textBaseline = 'top';
   context.shadowColor = 'rgba(0,0,0,0.5)';
-  context.shadowBlur = 8;
+  context.shadowBlur = 8 * k;
   context.fillStyle = '#ffffff';
   context.font = `800 ${titleFontSize}px Arial, sans-serif`;
   context.fillText(formatDateTime(stamp.submittedAt), padding, stampTop + padding);
