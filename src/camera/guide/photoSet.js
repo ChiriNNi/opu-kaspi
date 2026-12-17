@@ -8,7 +8,7 @@
 // Ракурс фото берётся из meta.view (модель на телефоне). Пока модели нет (view = null), ракурс не проверяется,
 // считается только количество.
 
-import { VIEW_RU } from './config.js'
+import { viewName } from './texts.js'
 
 const nonQr = (metas) => metas.filter(m => m?.view !== 'qr' && !m?.isQr)
 
@@ -46,32 +46,46 @@ export function expectedNext(section, before, after, rules) {
   return null
 }
 
-// Итог для экрана отчёта: полон ли набор, что посоветовать, чек-лист.
+// Итог для экрана отчёта: полон ли набор, что посоветовать (text — { kk, ru }), чек-лист.
 export function evaluateSet(before, after, workType, rules) {
   const problems = []
   if (hasUnguided([...before, ...after])) return { ok: true, problems: [], checklist: [] }
   const incident = /ИНЦИДЕНТ/i.test(workType || '')
   if (incident && !rules.incident?.enforce) {
-    if (!before.length) problems.push({ code: 'no_before', text: 'Добавьте хотя бы одно фото «до»' })
-    if (!after.length) problems.push({ code: 'no_after', text: 'Добавьте хотя бы одно фото «после»' })
+    if (!before.length) problems.push({ code: 'no_before', text: { kk: 'Тазалауға дейінгі кемінде бір сурет қосыңыз', ru: 'Добавьте хотя бы одно фото «до»' } })
+    if (!after.length) problems.push({ code: 'no_after', text: { kk: 'Тазалаудан кейінгі кемінде бір сурет қосыңыз', ru: 'Добавьте хотя бы одно фото «после»' } })
     return { ok: problems.length === 0, problems, checklist: [] }
   }
   const b = nonQr(before)
-  if (rules.requireQrFirst && !before.some(m => m?.isQr)) problems.push({ code: 'qr', text: 'Первым снимите QR-код постомата' })
-  if (b.length < rules.minBefore) problems.push({ code: 'min_before', text: `Нужно минимум ${rules.minBefore} фото «до» (без QR)` })
+  if (rules.requireQrFirst && !before.some(m => m?.isQr)) problems.push({ code: 'qr', text: { kk: 'Алдымен постоматтың QR-кодын түсіріңіз', ru: 'Первым снимите QR-код постомата' } })
+  if (b.length < rules.minBefore) problems.push({ code: 'min_before', text: {
+    kk: `Тазалауға дейінгі кемінде ${rules.minBefore} сурет керек (QR-сыз)`, ru: `Нужно минимум ${rules.minBefore} фото «до» (без QR)`,
+  } })
   const haveB = new Set(b.map(m => m?.view).filter(Boolean))
   const unknown = b.some(m => !m?.view)
   if (!unknown) {
-    for (const v of rules.requiredViews) if (!haveB.has(v)) problems.push({ code: `need_${v}`, text: `Нет фото «до»: ${VIEW_RU[v]}` })
+    for (const v of rules.requiredViews) {
+      if (haveB.has(v)) continue
+      const view = viewName(v)
+      problems.push({ code: `need_${v}`, text: { kk: `Тазалауға дейінгі сурет жоқ: ${view.kk}`, ru: `Нет фото «до»: ${view.ru}` } })
+    }
   }
-  if (after.some(m => m?.isQr || m?.view === 'qr')) problems.push({ code: 'qr_after', text: 'QR после уборки не нужен — удалите его' })
+  if (after.some(m => m?.isQr || m?.view === 'qr')) problems.push({ code: 'qr_after', text: { kk: 'Тазалаудан кейін QR керек емес — оны жойыңыз', ru: 'QR после уборки не нужен — удалите его' } })
   if (after.length < Math.max(rules.minAfter, rules.afterMatchesBefore ? b.length : 0)) {
-    problems.push({ code: 'min_after', text: `Нужно ${Math.max(rules.minAfter, b.length)} фото «после» — столько же, сколько «до»` })
+    const need = Math.max(rules.minAfter, b.length)
+    problems.push({ code: 'min_after', text: {
+      kk: `Тазалаудан кейінгі ${need} сурет керек — дейінгі суреттер қанша болса, сонша`, ru: `Нужно ${need} фото «после» — столько же, сколько «до»`,
+    } })
   }
   const checklist = b.map((m, i) => {
     const a = after[i]
     const match = a ? (!m?.view || !a?.view || a.view === m.view) : null
-    if (a && match === false) problems.push({ code: `mismatch_${i}`, text: `Фото «после» №${i + 1}: нужен ракурс «${VIEW_RU[m.view]}»` })
+    if (a && match === false) {
+      const view = viewName(m.view)
+      problems.push({ code: `mismatch_${i}`, text: {
+        kk: `Тазалаудан кейінгі №${i + 1} сурет: «${view.kk}» болуы керек`, ru: `Фото «после» №${i + 1}: нужен ракурс «${view.ru}»`,
+      } })
+    }
     return { index: i, view: m?.view || null, done: Boolean(a) && match !== false }
   })
   return { ok: problems.length === 0, problems, checklist }

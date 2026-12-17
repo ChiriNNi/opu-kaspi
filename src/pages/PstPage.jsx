@@ -22,6 +22,8 @@ import { isDevTest, loadGuideConfig, saveGuideChoice } from '../camera/guide/con
 import GuideSwitch from '../camera/guide/GuideSwitch';
 import { useGuideModel } from '../camera/guide/useGuideModel';
 import { evaluateSet, expectedNext, photoMeta } from '../camera/guide/photoSet';
+import { PHOTO_SET_HEADER, WORK_TYPE, stepText as guideStepText } from '../camera/guide/texts';
+import Bilingual from '../camera/guide/Bilingual';
 import { compressPhoto, formatDateTime, readFileAsDataUrl } from '../utils/photoStamp';
 
 const SEARCH_RADIUS_KM = 0.3;
@@ -1255,8 +1257,7 @@ const PstPage = () => {
     const expected = section === 'defect' || isIncident ? null
       : expectedNext(section, guideMetas(beforePhotos), guideMetas(afterPhotos), guideCfg.rules);
     const n = (section === 'before' ? beforePhotos : section === 'after' ? afterPhotos : defectPhotos).length + 1;
-    const label = section === 'before' ? 'До' : section === 'after' ? 'После' : 'Дефект';
-    return { cfg: guideCfg.guide, loader: guideLoader, expected, postomatId: selectedLocation?.id, step: `${label} · фото ${n}` };
+    return { cfg: guideCfg.guide, loader: guideLoader, expected, postomatId: selectedLocation?.id, step: guideStepText(section, n) };
   };
 
   const handleSubmit = () => {
@@ -1754,18 +1755,18 @@ const PstPage = () => {
                 {guideCfg?.available && <GuideSwitch isOn={guideOn} onChange={handleGuideSwitch} />}
                 {guideOn && (
                   <div className="rounded-[28px] border border-black/6 bg-[#fbfcf8] p-4 sm:p-5">
-                    <div className="mb-3 text-[11px] font-black uppercase tracking-[0.24em] text-brand-dark/45">Тип работы — для подсказок</div>
+                    <div className="mb-3 text-[11px] font-black uppercase tracking-[0.24em] text-brand-dark/45"><Bilingual text={WORK_TYPE.title} /></div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       {['ПОЛНАЯ МОЙКА', 'НАРУЖНЯЯ МОЙКА', 'ИНЦИДЕНТ'].map((type) => (
                         <button key={type} type="button" onClick={() => { setWorkType(type); setWorkTypeChosen(true); }}
                           style={{ padding: '10px 14px', borderRadius: 14, fontWeight: 800, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer',
                             border: workTypeChosen && workType === type ? '2px solid #1A1D1E' : '2px solid rgba(26,29,30,0.12)',
                             background: workTypeChosen && workType === type ? '#8fc640' : '#fff', color: '#1A1D1E' }}>
-                          {type.charAt(0) + type.slice(1).toLowerCase()}
+                          <Bilingual text={WORK_TYPE.names[type]} />
                         </button>
                       ))}
                     </div>
-                    {!workTypeChosen && <div style={{ marginTop: 8, fontSize: 13, color: 'rgba(26,29,30,0.55)' }}>Необязательно. От типа работы зависит, какие фото посоветует помощник.</div>}
+                    {!workTypeChosen && <div style={{ marginTop: 8, fontSize: 13, color: 'rgba(26,29,30,0.55)' }}><Bilingual text={WORK_TYPE.note} /></div>}
                   </div>
                 )}
                 <PhotoUploadSection section="before" photos={beforePhotos} onSelect={handlePhotosSelected} onRemove={removePhoto} onCameraCapture={handleCameraCapture} guide={guideFor('before')} />
@@ -1775,8 +1776,8 @@ const PstPage = () => {
                 )}
                 {guideOn && workTypeChosen && photoSetCheck && !photoSetCheck.ok && (beforePhotos.length > 0 || afterPhotos.length > 0) && (
                   <div style={{ borderRadius: 20, border: '1px solid rgba(255,176,32,0.4)', background: 'rgba(255,176,32,0.08)', padding: '0.9rem 1.1rem', fontSize: 13, fontWeight: 700, lineHeight: 1.6, color: 'rgba(26,29,30,0.75)' }}>
-                    <div>Подсказки помощника. Отправить отчёт можно и так.</div>
-                    {photoSetCheck.problems.slice(0, 4).map((p) => <div key={p.code}>• {p.text}</div>)}
+                    <div><Bilingual text={PHOTO_SET_HEADER} /></div>
+                    {photoSetCheck.problems.slice(0, 4).map((p) => <div key={p.code}>• <Bilingual text={p.text} /></div>)}
                   </div>
                 )}
               </div>

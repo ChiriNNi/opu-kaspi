@@ -1,6 +1,6 @@
 .cg-root { position: absolute; inset: 0; pointer-events: none; z-index: 3; display: flex; flex-direction: column; align-items: center; }
 .cg-top { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
-.cg-step, .cg-expected { padding: 6px 12px; border-radius: 100px; font-size: 13px; font-weight: 800; background: rgba(0, 0, 0, 0.55); color: #fff; }
+.cg-step, .cg-expected { padding: 6px 12px; border-radius: 14px; text-align: center; font-size: 13px; font-weight: 800; background: rgba(0, 0, 0, 0.55); color: #fff; }
 .cg-expected { background: rgba(255, 255, 255, 0.92); color: #1a1d1e; }
 
 .cg-frame { --c: rgba(255, 255, 255, 0.9); position: relative; flex: 1; width: 86%; margin: 14px 0; border-radius: 26px; overflow: hidden; transition: box-shadow .25s ease; }
@@ -19,7 +19,7 @@
 @keyframes cg-shake { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
 
 .cg-hint { margin-bottom: 16px; max-width: 86%; padding: 9px 14px; border-radius: 14px; font-size: 15px; font-weight: 800; text-align: center; background: rgba(0, 0, 0, 0.62); color: #fff; }
-.cg-hint small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; opacity: .75; }
+.cg-hint .cg-advice { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; opacity: .75; }
 .cg-ok .cg-hint { background: rgba(143, 198, 64, 0.95); color: #1a1d1e; }
 .cg-warn .cg-hint { background: rgba(255, 176, 32, 0.95); color: #1a1d1e; }
 @media (prefers-reduced-motion: reduce) { .cg-sweep, .cg-ok .cg-frame, .cg-warn .cg-frame { animation: none; } }
@@ -35,3 +35,15 @@
 /* пояснение и выключатель помощника в форме отчёта */
 .cg-switch { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 1px solid rgba(0, 0, 0, 0.08); background: #fbfcf8; font-size: 13px; font-weight: 700; line-height: 1.5; color: rgba(26, 29, 30, 0.75); }
 .cg-switch button { min-height: 44px; padding: 10px 16px; border-radius: 14px; border: 2px solid rgba(26, 29, 30, 0.2); background: #fff; color: #1a1d1e; font: inherit; font-weight: 800; cursor: pointer; }
+
+/* текст на двух языках: казахский главный, русский мелко под ним (Bilingual.jsx) */
+.cg-bilingual > small { display: block; margin-top: 1px; font-size: .78em; font-weight: 600; opacity: .7; }
+.cg-advice .cg-bilingual > small { font-size: .9em; }
+
+/* инструкция «как снимать» в форме отчёта */
+.cg-instruction { align-self: stretch; }
+.cg-instruction summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: rgba(143, 198, 64, 0.18); color: #1a1d1e; font-weight: 800; cursor: pointer; }
+.cg-instruction ol { margin: 10px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; color: #1a1d1e; }
+.cg-instruction summary::-webkit-details-marker { display: none; }
+.cg-instruction summary::before { content: '▸'; font-size: 16px; }
+.cg-instruction[open] summary::before { content: '▾'; }

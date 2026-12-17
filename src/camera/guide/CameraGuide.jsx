@@ -1,11 +1,12 @@
-import { VIEW_RU } from './config'
 import { statusMessage } from './statusMessage'
+import { ONLY_ADVICE, RETRY_DOWNLOAD, viewName } from './texts'
+import Bilingual from './Bilingual'
 import './CameraGuide.css'
 
 // Анимированная рамка поверх превью камеры (как проверка авто в Яндекс Go или лица в банке):
 //   scanning — белые уголки и бегущая линия, ok — зелёная рамка пульсирует, warn — янтарная рамка и подсказка.
 // Пока помощник не проверяет кадры, рамки нет — только сообщение почему. Не перекрывает кнопку спуска:
-// pointerEvents none, кроме кнопки «Повторить загрузку».
+// pointerEvents none, кроме кнопки «Повторить загрузку». Все тексты на казахском и русском (texts.js).
 export default function CameraGuide({ guide, expected, step, model, downloadSizeMb }) {
   if (!guide?.active) {
     const message = statusMessage({
@@ -15,8 +16,8 @@ export default function CameraGuide({ guide, expected, step, model, downloadSize
     return (
       <div className="cg-root" role="status">
         <div className="cg-notice">
-          <span>{message.text}</span>
-          {message.canRetry && <button type="button" onClick={model.retry}>Повторить загрузку</button>}
+          <Bilingual text={message.text} />
+          {message.canRetry && <button type="button" onClick={model.retry}><Bilingual text={RETRY_DOWNLOAD} /></button>}
         </div>
       </div>
     )
@@ -25,8 +26,8 @@ export default function CameraGuide({ guide, expected, step, model, downloadSize
   return (
     <div className={`cg-root cg-${status}`} aria-live="polite">
       <div className="cg-top">
-        {step && <span className="cg-step">{step}</span>}
-        {expected && <span className="cg-expected">{VIEW_RU[expected] || expected}</span>}
+        {step && <span className="cg-step"><Bilingual text={step} /></span>}
+        {expected && <span className="cg-expected"><Bilingual text={viewName(expected)} /></span>}
       </div>
       <div className="cg-frame">
         <i className="cg-corner cg-tl" /><i className="cg-corner cg-tr" /><i className="cg-corner cg-bl" /><i className="cg-corner cg-br" />
@@ -38,8 +39,8 @@ export default function CameraGuide({ guide, expected, step, model, downloadSize
       </div>
       {hint && (
         <div className="cg-hint">
-          {status === 'ok' ? '✓ ' : ''}{hint}
-          {status === 'warn' && <small>Это подсказка — снимать можно</small>}
+          {status === 'ok' && '✓ '}<Bilingual text={hint} />
+          {status === 'warn' && <small className="cg-advice"><Bilingual text={ONLY_ADVICE} /></small>}
         </div>
       )}
     </div>
