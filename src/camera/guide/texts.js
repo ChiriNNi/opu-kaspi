@@ -6,7 +6,7 @@ import { VIEW_RU } from './config.js'
 
 export const VIEW_KK = {
   qr: 'QR-код', front: 'алдыңғы жағы', side: 'оң-сол жағы / арты', roof: 'үсті', cells: 'есіктері ашық',
-  cell_interior: 'есіктің іші', other: 'басқа', camera: 'камера', defect: 'зақым',
+  cell_interior: 'есіктің іші', other: 'басқа', camera: 'камера', defect: 'дефект',
 }
 
 export const viewName = (view) => ({ kk: VIEW_KK[view] || view, ru: VIEW_RU[view] || view })
@@ -15,7 +15,7 @@ export const viewName = (view) => ({ kk: VIEW_KK[view] || view, ru: VIEW_RU[view
 const SHOOT_VIEW_KK = {
   qr: 'QR-кодты түсіріңіз', front: 'Алдыңғы жағын түсіріңіз', side: 'Оң-сол жағын / артын түсіріңіз',
   roof: 'Үстін түсіріңіз', cells: 'Есіктерін ашып түсіріңіз', cell_interior: 'Есіктің ішін түсіріңіз',
-  other: 'Суретке түсіріңіз', camera: 'Камераны түсіріңіз', defect: 'Зақымды түсіріңіз',
+  other: 'Суретке түсіріңіз', camera: 'Камераны түсіріңіз', defect: 'Дефектті түсіріңіз',
 }
 
 export const shootViewKk = (view) => SHOOT_VIEW_KK[view] || `${VIEW_KK[view] || view} — түсіріңіз`
@@ -50,7 +50,7 @@ export const ONLY_ADVICE = { kk: 'Бұл тек кеңес — түсіре бе
 export const stepText = (section, number) => ({
   before: { kk: `Тазалауға дейін · ${number}-сурет`, ru: `До · фото ${number}` },
   after: { kk: `Тазалаудан кейін · ${number}-сурет`, ru: `После · фото ${number}` },
-  defect: { kk: `Зақым · ${number}-сурет`, ru: `Дефект · фото ${number}` },
+  defect: { kk: `Дефект · ${number}-сурет`, ru: `Дефект · фото ${number}` },
 }[section])
 
 // Короткая инструкция в форме отчёта: как снимать, чтобы помощник и проверяющий приняли фото.
