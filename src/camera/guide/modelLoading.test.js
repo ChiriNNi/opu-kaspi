@@ -66,10 +66,13 @@ test('opening another screen does not start a second download', async () => {
 
 test('messages: loading shows progress, failure offers a retry, a working guide says nothing', () => {
   const loading = statusMessage({ modelStatus: 'loading', loadedBytes: 12_400_000, downloadSizeMb: 28 })
-  assert.match(loading.text, /12 из ≈28 МБ/)
-  assert.match(loading.text, /Снимайте как обычно/)
+  assert.match(loading.text.ru, /12 из ≈28 МБ/)
+  assert.match(loading.text.ru, /Снимайте как обычно/)
+  assert.match(loading.text.kk, /12 \/ ≈28 МБ/)
+  assert.match(loading.text.kk, /Әдеттегідей түсіре беріңіз/)
   assert.equal(statusMessage({ modelStatus: 'failed' }).canRetry, true)
-  assert.match(statusMessage({ modelStatus: 'ready', stopped: 'slow' }).text, /не справляется/)
+  assert.match(statusMessage({ modelStatus: 'ready', stopped: 'slow' }).text.ru, /не справляется/)
+  assert.match(statusMessage({ modelStatus: 'ready', stopped: 'slow' }).text.kk, /үлгермейді/)
   assert.equal(statusMessage({ modelStatus: 'ready' }), null)
 })
 

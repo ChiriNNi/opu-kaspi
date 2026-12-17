@@ -5,6 +5,8 @@ import { useCameraGuide } from './useCameraGuide'
 import { DEFAULT_GUIDE, DEFAULT_RULES, VIEW_RU, loadGuideConfig } from './config'
 import { evaluateSet, expectedNext, photoMeta } from './photoSet'
 import { useGuideModel } from './useGuideModel'
+import { stepText } from './texts'
+import Bilingual from './Bilingual'
 
 // Тестовый стенд «помощника съёмки» для страницы /camera-check (только админ).
 // Повторяет раскладку InlineCamera (кнопка спуска на том же месте) и проходит весь сценарий отчёта:
@@ -70,8 +72,7 @@ export default function GuideTestCapture({ onClose }) {
     onClose()
   }
 
-  const stepText = section === 'defect' ? 'Дефекты (необязательно)'
-    : `${section === 'before' ? 'До' : 'После'} · фото ${shots[section].length + 1}`
+  const step = stepText(section, shots[section].length + 1)
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: '#000', display: 'flex', flexDirection: 'column' }}>
@@ -88,13 +89,13 @@ export default function GuideTestCapture({ onClose }) {
         {camError
           ? <div style={{ color: '#ff6b6b', margin: 'auto', fontWeight: 700 }}>{camError}</div>
           : <video ref={videoRef} playsInline muted style={{ flex: 1, width: '100%', objectFit: 'cover' }} />}
-        <CameraGuide guide={guide} expected={expected} step={stepText} model={loader} downloadSizeMb={cfg.guide.downloadSizeMb} />
+        <CameraGuide guide={guide} expected={expected} step={step} model={loader} downloadSizeMb={cfg.guide.downloadSizeMb} />
       </div>
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 
       <div style={{ padding: '8px 16px 0', background: '#000', color: 'rgba(255,255,255,0.75)', fontSize: 12, lineHeight: 1.45 }}>
         {evaluation.ok ? '✓ Набор фото полный'
-          : evaluation.problems.slice(0, 2).map(p => <div key={p.code}>• {p.text}</div>)}
+          : evaluation.problems.slice(0, 2).map(p => <div key={p.code}>• <Bilingual text={p.text} /></div>)}
         {evaluation.checklist.length > 0 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
             {evaluation.checklist.map(c => (

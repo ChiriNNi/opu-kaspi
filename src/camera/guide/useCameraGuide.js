@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import jsQR from 'jsqr'
 import { quickChecks } from './quickChecks'
-import { VIEW_RU } from './config'
+import { guideHint } from './texts'
 import { createHealthWatch, withTimeout } from './health'
 import { viewIssue } from './photoSet'
 
@@ -11,23 +11,12 @@ import { viewIssue } from './photoSet'
 // Помощник только подсказывает и снимать не запрещает. Пока модели нет, нет ни рамки, ни подсказок. Несколько ошибок или
 // медленных проверок подряд → помощник выключается (stopped), съёмка работает как раньше, экран говорит об этом.
 
-const HINTS = {
-  dark: 'Слишком темно',
-  blurry: 'Держите телефон ровно',
-  qr_none: 'Наведите камеру на QR-код постомата',
-  qr_foreign: 'Это QR другого постомата',
-  cut_off: 'Отойдите — постомат не помещается в кадр',
-  too_far: 'Подойдите ближе',
-  glancing_or_glare: 'Снимите сверху, без бликов',
-  not_postomat: 'Постомата не видно',
-}
-
 const QR_RE = /^PST(\d+)/i
 const CLASSIFY_TIMEOUT_MS = 4000
 
 const touchesEdges = (b, m = 0.01) => (b[0] <= m) + (b[1] <= m) + (b[2] >= 1 - m) + (b[3] >= 1 - m)
 
-const IDLE = { status: 'scanning', hint: '', ok: false, view: null, isQr: false, active: false, stopped: null }
+const IDLE = { status: 'scanning', hint: null, ok: false, view: null, isQr: false, active: false, stopped: null }
 
 export function useCameraGuide(videoRef, ready, { enabled, expected, postomatId, cfg, model, stepKey }) {
   const [state, setState] = useState(IDLE)
@@ -100,8 +89,7 @@ export function useCameraGuide(videoRef, ready, { enabled, expected, postomatId,
         okRun.current = issues.length ? 0 : okRun.current + 1
         const ok = okRun.current >= cfg.okFrames
         const first = issues[0] || softHints[0]
-        const hint = !first ? (expected ? `Ракурс: ${VIEW_RU[expected]}` : '')
-          : first.startsWith('view:') ? `Нужен ракурс: ${VIEW_RU[first.slice(5)]}` : HINTS[first] || ''
+        const hint = guideHint(first, expected)
         if (stopped) return
         setState({
           stopped: null,
