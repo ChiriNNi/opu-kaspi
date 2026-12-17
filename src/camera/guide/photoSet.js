@@ -8,7 +8,7 @@
 // Ракурс фото берётся из meta.view (модель на телефоне). Пока модели нет (view = null), ракурс не проверяется,
 // считается только количество.
 
-import { viewName } from './texts.js'
+import { shootViewKk, viewName } from './texts.js'
 
 const nonQr = (metas) => metas.filter(m => m?.view !== 'qr' && !m?.isQr)
 
@@ -81,9 +81,8 @@ export function evaluateSet(before, after, workType, rules) {
     const a = after[i]
     const match = a ? (!m?.view || !a?.view || a.view === m.view) : null
     if (a && match === false) {
-      const view = viewName(m.view)
       problems.push({ code: `mismatch_${i}`, text: {
-        kk: `Тазалаудан кейінгі №${i + 1} сурет: «${view.kk}» болуы керек`, ru: `Фото «после» №${i + 1}: нужен ракурс «${view.ru}»`,
+        kk: `Тазалаудан кейінгі №${i + 1} сурет: ${shootViewKk(m.view)}`, ru: `Фото «после» №${i + 1}: нужен ракурс «${viewName(m.view).ru}»`,
       } })
     }
     return { index: i, view: m?.view || null, done: Boolean(a) && match !== false }

@@ -5,11 +5,20 @@
 import { VIEW_RU } from './config.js'
 
 export const VIEW_KK = {
-  qr: 'QR-код', front: 'алдыңғы жағы', side: 'сол-оң жағы / арты', roof: 'үсті', cells: 'есіктері ашық',
+  qr: 'QR-код', front: 'алдыңғы жағы', side: 'оң-сол жағы / арты', roof: 'үсті', cells: 'есіктері ашық',
   cell_interior: 'есіктің іші', other: 'басқа', camera: 'камера', defect: 'зақым',
 }
 
 export const viewName = (view) => ({ kk: VIEW_KK[view] || view, ru: VIEW_RU[view] || view })
+
+// Что снять, одной фразой: так клинеру понятнее, чем «Түсіріңіз: үсті».
+const SHOOT_VIEW_KK = {
+  qr: 'QR-кодты түсіріңіз', front: 'Алдыңғы жағын түсіріңіз', side: 'Оң-сол жағын / артын түсіріңіз',
+  roof: 'Үстін түсіріңіз', cells: 'Есіктерін ашып түсіріңіз', cell_interior: 'Есіктің ішін түсіріңіз',
+  other: 'Суретке түсіріңіз', camera: 'Камераны түсіріңіз', defect: 'Зақымды түсіріңіз',
+}
+
+export const shootViewKk = (view) => SHOOT_VIEW_KK[view] || `${VIEW_KK[view] || view} — түсіріңіз`
 
 export const HINTS = {
   dark: { kk: 'Тым қараңғы', ru: 'Слишком темно' },
@@ -26,12 +35,11 @@ export const HINTS = {
 export function guideHint(issue, expected) {
   if (!issue) {
     if (!expected) return null
-    const view = viewName(expected)
-    return { kk: `Түсіріңіз: ${view.kk}`, ru: `Ракурс: ${view.ru}` }
+    return { kk: shootViewKk(expected), ru: `Ракурс: ${viewName(expected).ru}` }
   }
   if (issue.startsWith('view:')) {
-    const view = viewName(issue.slice(5))
-    return { kk: `Бұл емес, мынаны түсіріңіз: ${view.kk}`, ru: `Нужен ракурс: ${view.ru}` }
+    const view = issue.slice(5)
+    return { kk: shootViewKk(view), ru: `Нужен ракурс: ${viewName(view).ru}` }
   }
   return HINTS[issue] || null
 }
@@ -51,7 +59,7 @@ export const INSTRUCTION = {
   steps: [
     { kk: 'Алдымен постоматтың QR-кодын түсіріңіз.', ru: 'Сначала снимите QR-код постомата.' },
     {
-      kk: 'Тазалауға дейін: постоматтың алдыңғы жағын және үстін түсіріңіз, мүмкін болса сол-оң жағын да.',
+      kk: 'Тазалауға дейін: постоматтың алдыңғы жағын және үстін түсіріңіз, мүмкін болса оң-сол жағын да.',
       ru: 'До уборки: фасад и крышу постомата, по возможности и бок.',
     },
     {
