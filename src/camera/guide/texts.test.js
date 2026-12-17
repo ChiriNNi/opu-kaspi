@@ -16,7 +16,7 @@ test('live hints come in Kazakh and Russian', () => {
   for (const hint of Object.values(HINTS)) assert.ok(isBilingual(hint), JSON.stringify(hint))
   assert.deepEqual(guideHint('dark', 'front'), HINTS.dark)
   assert.deepEqual(guideHint(null, 'roof'), { kk: 'Түсіріңіз: үсті', ru: 'Ракурс: крыша' })
-  assert.deepEqual(guideHint('view:front', 'front'), { kk: 'Басқа бұрыш керек: алдыңғы жағы', ru: 'Нужен ракурс: фасад' })
+  assert.deepEqual(guideHint('view:front', 'front'), { kk: 'Бұл емес, мынаны түсіріңіз: алдыңғы жағы', ru: 'Нужен ракурс: фасад' })
   assert.equal(guideHint(null, null), null)
   assert.equal(guideHint('unknown_flag', 'front'), null)
 })

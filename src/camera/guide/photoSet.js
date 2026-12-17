@@ -52,14 +52,14 @@ export function evaluateSet(before, after, workType, rules) {
   if (hasUnguided([...before, ...after])) return { ok: true, problems: [], checklist: [] }
   const incident = /ИНЦИДЕНТ/i.test(workType || '')
   if (incident && !rules.incident?.enforce) {
-    if (!before.length) problems.push({ code: 'no_before', text: { kk: 'Тазалауға дейін кемінде бір сурет қосыңыз', ru: 'Добавьте хотя бы одно фото «до»' } })
-    if (!after.length) problems.push({ code: 'no_after', text: { kk: 'Тазалаудан кейін кемінде бір сурет қосыңыз', ru: 'Добавьте хотя бы одно фото «после»' } })
+    if (!before.length) problems.push({ code: 'no_before', text: { kk: 'Тазалауға дейінгі кемінде бір сурет қосыңыз', ru: 'Добавьте хотя бы одно фото «до»' } })
+    if (!after.length) problems.push({ code: 'no_after', text: { kk: 'Тазалаудан кейінгі кемінде бір сурет қосыңыз', ru: 'Добавьте хотя бы одно фото «после»' } })
     return { ok: problems.length === 0, problems, checklist: [] }
   }
   const b = nonQr(before)
-  if (rules.requireQrFirst && !before.some(m => m?.isQr)) problems.push({ code: 'qr', text: { kk: 'Алдымен постаматтың QR-кодын түсіріңіз', ru: 'Первым снимите QR-код постомата' } })
+  if (rules.requireQrFirst && !before.some(m => m?.isQr)) problems.push({ code: 'qr', text: { kk: 'Алдымен постоматтың QR-кодын түсіріңіз', ru: 'Первым снимите QR-код постомата' } })
   if (b.length < rules.minBefore) problems.push({ code: 'min_before', text: {
-    kk: `Тазалауға дейін кемінде ${rules.minBefore} сурет керек (QR-сыз)`, ru: `Нужно минимум ${rules.minBefore} фото «до» (без QR)`,
+    kk: `Тазалауға дейінгі кемінде ${rules.minBefore} сурет керек (QR-сыз)`, ru: `Нужно минимум ${rules.minBefore} фото «до» (без QR)`,
   } })
   const haveB = new Set(b.map(m => m?.view).filter(Boolean))
   const unknown = b.some(m => !m?.view)
@@ -74,7 +74,7 @@ export function evaluateSet(before, after, workType, rules) {
   if (after.length < Math.max(rules.minAfter, rules.afterMatchesBefore ? b.length : 0)) {
     const need = Math.max(rules.minAfter, b.length)
     problems.push({ code: 'min_after', text: {
-      kk: `Тазалаудан кейін ${need} сурет керек — дейінгі суреттер санындай`, ru: `Нужно ${need} фото «после» — столько же, сколько «до»`,
+      kk: `Тазалаудан кейінгі ${need} сурет керек — дейінгі суреттер қанша болса, сонша`, ru: `Нужно ${need} фото «после» — столько же, сколько «до»`,
     } })
   }
   const checklist = b.map((m, i) => {
@@ -83,7 +83,7 @@ export function evaluateSet(before, after, workType, rules) {
     if (a && match === false) {
       const view = viewName(m.view)
       problems.push({ code: `mismatch_${i}`, text: {
-        kk: `Тазалаудан кейінгі №${i + 1} сурет: «${view.kk}» бұрышы керек`, ru: `Фото «после» №${i + 1}: нужен ракурс «${view.ru}»`,
+        kk: `Тазалаудан кейінгі №${i + 1} сурет: «${view.kk}» болуы керек`, ru: `Фото «после» №${i + 1}: нужен ракурс «${view.ru}»`,
       } })
     }
     return { index: i, view: m?.view || null, done: Boolean(a) && match !== false }

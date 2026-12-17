@@ -8,11 +8,11 @@ export function statusMessage({ modelStatus, loadedBytes = 0, downloadSizeMb, st
     return { text: withShootAsUsual('Көмекші өшірілді: телефон үлгермейді.', 'Помощник выключен: телефон не справляется.'), canRetry: false }
   }
   if (stopped) {
-    return { text: withShootAsUsual('Көмекші қатеге байланысты өшірілді.', 'Помощник выключен из-за ошибки.'), canRetry: false }
+    return { text: withShootAsUsual('Қате болғандықтан көмекші өшірілді.', 'Помощник выключен из-за ошибки.'), canRetry: false }
   }
   if (modelStatus === 'failed') {
     return {
-      text: withShootAsUsual('Көмекші жүктелмеді, түсіру бұрышы тексерілмейді.', 'Помощник не загрузился, ракурс не проверяется.'),
+      text: withShootAsUsual('Көмекші жүктелмеді, суреттер тексерілмейді.', 'Помощник не загрузился, ракурс не проверяется.'),
       canRetry: true,
     }
   }
@@ -23,7 +23,7 @@ export function statusMessage({ modelStatus, loadedBytes = 0, downloadSizeMb, st
     const progressRu = isDownloading ? `${loaded} из ≈${downloadSizeMb} МБ` : 'запускается'
     return {
       text: withShootAsUsual(
-        `Көмекші жүктелуде: ${progressKk}. Әзірге түсіру бұрышы тексерілмейді.`,
+        `Көмекші жүктелуде: ${progressKk}. Әзірге суреттер тексерілмейді.`,
         `Помощник загружается: ${progressRu}. Пока ракурс не проверяется.`,
       ),
       canRetry: false,
